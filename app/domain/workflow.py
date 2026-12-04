@@ -2,6 +2,7 @@ from hashlib import sha256
 import json
 
 from .engine import evaluate
+from .shortage import issue_blocked, reconfigure_bundles, register_shortage
 from .stock import bounded_int, bounded_text, effective_minute
 
 
@@ -23,7 +24,8 @@ def _reserve(payload, records, policy, context, key, actor, request, minute):
     hold = bounded_int(policy["hold_minutes"], "预约续期分钟", 1, 120)
     reservation = {"id": key, "kind": "reservation", "status": "held", "actor": actor, "reference": request,
                    "expires": minute + hold, "allocation": chosen["allocation"],
-                   "total_price_cents": chosen["total_price_cents"]}
+                   "total_price_cents": chosen["total_price_cents"],
+                   "request": {"routes": payload["routes"], "budget_cents": payload["budget_cents"]}}
     return {"changes": [reservation], "response": reservation}
 
 
@@ -35,6 +37,10 @@ def apply(command, payload, records, policy, context):
         if old and (old["status"] != "held" or old["expires"] > minute):
             return {"response": old}
         return _reserve(payload, records, policy, context, key, actor, request, minute)
+    if command == "register_shortage":
+        return register_shortage(payload, records, policy, context)
+    if command == "reconfigure_bundles":
+        return reconfigure_bundles(payload, records, policy, context)
     if command not in {"issue_bundle", "release_bundle"}:
         raise ValueError("未知托衬预约操作")
     if not old:
@@ -42,7 +48,18 @@ def apply(command, payload, records, policy, context):
     status = "issued" if command == "issue_bundle" else "released"
     if old["status"] == status:
         return {"response": old}
-    if old["status"] != "held" or old["expires"] <= minute:
-        raise ValueError("预约已失效或已经领用")
+    if command == "issue_bundle":
+        if old["status"] == "waiting":
+            raise ValueError("预约尚未配齐，正在等待补配，不能领用")
+        blocker = issue_blocked(old, records, minute)
+        if blocker is not None:
+            raise ValueError("该预约占用了盘亏型号，暂停领用，请先完成重配")
+        if old["status"] != "held" or old["expires"] <= minute:
+            raise ValueError("预约已失效或已经领用")
+    else:
+        # waiting（未配齐待补配）与 held 都可主动释放；已签发或已释放的不可再释放。
+        if old["status"] not in {"held", "waiting"} or (
+                old["status"] == "held" and old["expires"] <= minute):
+            raise ValueError("预约已失效或已经领用")
     changed = {**old, "status": status, "changed_minute": minute}
     return {"changes": [changed], "response": changed}

@@ -1,0 +1,11 @@
+{
+  "command": "register_shortage",
+  "payload": {
+    "reference": "SHORTAGE-SAMPLE",
+    "minute": 340,
+    "items": [
+      {"id": "YC-F2", "loss": 1}
+    ]
+  },
+  "expected_generation": 1
+}

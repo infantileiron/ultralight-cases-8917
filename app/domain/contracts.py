@@ -11,6 +11,8 @@ PROFILE = {
         "09:20 复核两路共用和分路采购选项，拒绝超出备件总额的组合。",
         "10:00 库管暂锁主方案各型号的数量，给领用单标出过期时段。",
         "10:30 交付领用或释放未用库存，之后的新查配立即反映余量。",
+        "盘亏登记后立即扣减缺片余量，受影响的未领用预约暂停领用，其余托衬照常预约。",
+        "受影响预约按原尺寸、材质、限重和预算联合重配：配齐单数优先，平手少换型号；未配齐的释放余片并保留原到期时间等补配。",
     ],
 }
 RECORDS = [
@@ -28,7 +30,9 @@ POLICY = {"min_margin_mm": 2, "hold_minutes": 25, "allowed_materials": ["foam", 
 OTHER_POLICY = {**POLICY, "allowed_materials": ["pulp", "wood"]}
 COMMANDS = {"reserve_bundle": "暂锁多路线托衬主方案并出预约单",
             "issue_bundle": "将有效预约签发为领用单",
-            "release_bundle": "释放本人的暂锁预约"}
+            "release_bundle": "释放本人的暂锁预约",
+            "register_shortage": "登记盘亏缺片并扣减余量，圈定受影响的未领用预约",
+            "reconfigure_bundles": "为盘亏影响的预约联合重配，未配齐的释放余片等补配"}
 ROUTE_A = {"route": "port", "case_mm": [380, 290, 50], "puppet_mm": [305, 222, 24],
            "load_limit_g": 390, "material_options": ["foam", "pulp"]}
 ROUTE_B = {"route": "river", "case_mm": [365, 275, 47], "puppet_mm": [264, 186, 18],

@@ -24,8 +24,23 @@ def hold_active(hold, minute):
     )
 
 
+def shortage_losses(records):
+    """盘亏登记一经发布即扣减可用余量，同一盘亏单只登记一次，不会重复扣减。"""
+    losses = Counter()
+    for row in records:
+        if row.get("kind") == "shortage":
+            for piece in row.get("items", []):
+                losses[piece["id"]] += piece["loss"]
+    return losses
+
+
+def physical_stock(records):
+    return Counter({row["id"]: row["stock"] for row in records if row.get("kind") == "insert"})
+
+
 def available_stock(records, minute):
-    quantity = Counter({row["id"]: row["stock"] for row in records if row.get("kind") == "insert"})
+    quantity = physical_stock(records)
+    quantity.subtract(shortage_losses(records))
     for hold in records:
         if hold_active(hold, minute):
             quantity.subtract(selection["id"] for selection in hold["allocation"])

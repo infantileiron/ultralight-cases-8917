@@ -104,7 +104,8 @@
         "app/domain/contracts.py",
         "app/domain/engine.py",
         "app/domain/stock.py",
-        "app/domain/workflow.py"
+        "app/domain/workflow.py",
+        "app/domain/shortage.py"
       ],
       "tests": [
         "tests/test_domain.py::CaseInsertMatch.test_demos",
@@ -113,7 +114,15 @@
         "tests/test_domain.py::CaseInsertMatch.test_combination_uses_stock_quantity",
         "tests/test_domain.py::CaseInsertMatch.test_reserve_issue_keeps_stock_occupied",
         "tests/test_domain.py::CaseInsertMatch.test_expiry_and_actor_ownership",
-        "tests/test_domain.py::CaseInsertMatch.test_duplicate_route_is_invalid"
+        "tests/test_domain.py::CaseInsertMatch.test_duplicate_route_is_invalid",
+        "tests/test_shortage.py::ShortageDomainTests.test_shortage_deducts_search_stock_immediately",
+        "tests/test_shortage.py::ShortageDomainTests.test_same_shortage_retried_once_never_double_deducts",
+        "tests/test_shortage.py::ShortageDomainTests.test_affected_hold_pauses_issue_but_unaffected_linings_keep_booking",
+        "tests/test_shortage.py::ShortageDomainTests.test_reconfigure_keeps_more_orders_kitted_and_minimizes_model_swaps",
+        "tests/test_shortage.py::ShortageDomainTests.test_unfilled_order_releases_pieces_but_keeps_original_expiry",
+        "tests/test_shortage.py::ShortageDomainTests.test_incomplete_legacy_order_goes_to_manual_review_and_keeps_hold",
+        "tests/test_shortage.py::ShortageDomainTests.test_reconfigure_replay_keeps_confirmed_pairings",
+        "tests/test_shortage.py::ShortageServiceTests.test_shortage_and_reconfigure_flow_through_operate"
       ]
     }
   ],
@@ -153,6 +162,22 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "同一张盘亏单重试导致缺片被重复扣减库存",
+      "test": "tests/test_shortage.py::ShortageDomainTests.test_same_shortage_retried_once_never_double_deducts"
+    },
+    {
+      "risk": "重配重放改换了已经确认的托衬搭配",
+      "test": "tests/test_shortage.py::ShortageDomainTests.test_reconfigure_replay_keeps_confirmed_pairings"
+    },
+    {
+      "risk": "盘亏后受影响旧单仍被领用，或未配齐单继续占用余片",
+      "test": "tests/test_shortage.py::ShortageDomainTests.test_unfilled_order_releases_pieces_but_keeps_original_expiry"
+    },
+    {
+      "risk": "联合重配为少换型号而牺牲了可配齐的预约单数",
+      "test": "tests/test_shortage.py::ShortageDomainTests.test_reconfigure_keeps_more_orders_kitted_and_minimizes_model_swaps"
     }
   ]
 }

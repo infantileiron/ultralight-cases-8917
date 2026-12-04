@@ -25,6 +25,28 @@ def _route(raw):
     }
 
 
+def parse_query(query):
+    routes = query.get("routes")
+    if not isinstance(routes, list) or not 1 <= len(routes) <= 3:
+        raise ValueError("同一备件单须包含 1–3 条同程路线")
+    routes = sorted((_route(route) for route in routes), key=lambda route: route["route"])
+    if len({route["route"] for route in routes}) != len(routes):
+        raise ValueError("运线代号不可重复")
+    budget = bounded_int(query.get("budget_cents"), "可用预算分", 1, 10**7)
+    return routes, budget
+
+
+def option_groups(records, routes, policy, minute, stock=None):
+    take_minute = minute or 0
+    if stock is None:
+        stock = available_stock(records, take_minute)
+    available = [row for row in records if row.get("kind") == "insert" and stock[row["id"]] > 0]
+    allowed = set(policy["allowed_materials"])
+    margin = bounded_int(policy["min_margin_mm"], "安全余量毫米", 0, 50)
+    groups = [_options(route, available, allowed, margin) for route in routes]
+    return groups, stock
+
+
 def _options(route, available, allowed_materials, margin):
     result = []
     for item in available:
@@ -48,19 +70,9 @@ def _options(route, available, allowed_materials, margin):
 
 def evaluate(query, records, policy, context):
     minute = effective_minute(query, context)
-    routes = query.get("routes")
-    if not isinstance(routes, list) or not 1 <= len(routes) <= 3:
-        raise ValueError("同一备件单须包含 1–3 条同程路线")
-    routes = sorted((_route(route) for route in routes), key=lambda route: route["route"])
-    if len({route["route"] for route in routes}) != len(routes):
-        raise ValueError("运线代号不可重复")
-    budget = bounded_int(query.get("budget_cents"), "可用预算分", 1, 10**7)
-    margin = bounded_int(policy["min_margin_mm"], "安全余量毫米", 0, 50)
+    routes, budget = parse_query(query)
     take = bounded_int(policy["alternates"], "方案数", 1, 8)
-    stock = available_stock(records, minute)
-    available = [row for row in records if row.get("kind") == "insert" and stock[row["id"]] > 0]
-    allowed = set(policy["allowed_materials"])
-    supports = [_options(route, available, allowed, margin) for route in routes]
+    supports, stock = option_groups(records, routes, policy, minute)
     if any(len(group) > 45 for group in supports):
         raise ValueError("符合来源过多，请细化材质或承重，单运线最多参与 45 个型号")
     proposals = []
